@@ -18,7 +18,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.VIGIA_PAT }}
           MODO: ${{ github.event.schedule == '40 10 * * *' && 'dia' || 'hora' }}
-        run: gh workflow run vigia.yml --repo matiaskaizen/vigia-sitios -f modo="$MODO"
+        run: |
+          codigo=$(curl -sS -o respuesta.txt -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/matiaskaizen/vigia-sitios/actions/workflows/vigia.yml/dispatches \
+            -d "{\"ref\":\"main\",\"inputs\":{\"modo\":\"$MODO\"}}")
+          echo "GitHub respondió $codigo"; cat respuesta.txt
+          [ "$codigo" = "204" ]
       # GitHub apaga los horarios de un repositorio público sin actividad en 60 días.
       # El día 1 de cada mes se anota la fecha para que siga activo.
       - uses: actions/checkout@v4
