@@ -1,0 +1,32 @@
+name: Reloj del vigía
+# Este repositorio es público solo para que GitHub respete el horario (en los
+# privados de cuentas gratis no lo hace). No guarda sitios ni resultados: cada
+# hora le pide al vigía privado (matiaskaizen/vigia-sitios) que corra.
+on:
+  schedule:
+    - cron: "17 * * * *"   # cada hora: ¿responde cada sitio?
+    - cron: "40 10 * * *"  # 7:40 de Uruguay: control completo
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  disparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Pedirle al vigía que corra
+        env:
+          GH_TOKEN: ${{ secrets.VIGIA_PAT }}
+          MODO: ${{ github.event.schedule == '40 10 * * *' && 'dia' || 'hora' }}
+        run: gh workflow run vigia.yml --repo matiaskaizen/vigia-sitios -f modo="$MODO"
+      # GitHub apaga los horarios de un repositorio público sin actividad en 60 días.
+      # El día 1 de cada mes se anota la fecha para que siga activo.
+      - uses: actions/checkout@v4
+        if: github.event.schedule == '40 10 * * *'
+      - name: Mantenerlo activo
+        if: github.event.schedule == '40 10 * * *'
+        run: |
+          [ "$(date -u +%d)" = "01" ] || exit 0
+          date -u +%F > ultimo-mes.txt
+          git config user.name "reloj-vigia"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ultimo-mes.txt && git commit -qm "Reloj activo $(date -u +%F)" && git push -q
